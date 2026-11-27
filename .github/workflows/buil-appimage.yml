@@ -1,0 +1,57 @@
+name: Build AppImage Only
+
+on:
+  push:
+    branches:
+      - master
+      - main
+      - 'Stable*'
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build Release AppImage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Build Setup
+        uses: ./.github/actions/build-setup
+        with:
+          qt-host: linux
+          qt-arch: linux_gcc_64
+          build-type: Release
+
+      - name: Install Dependencies
+        uses: ./.github/actions/install-dependencies
+
+      - name: Configure
+        uses: ./.github/actions/cmake-configure
+        with:
+          preset: Linux
+          # Nếu file FlyViewCustomLayer.qml của bạn nằm trong thư mục custom-example, 
+          # hãy bỏ dấu '#' ở dòng dưới:
+          # extra-args: -DQGC_CUSTOM_DIR=custom-example
+
+      - name: Build
+        uses: ./.github/actions/cmake-build
+
+      - name: Create AppImage
+        working-directory: ${{ runner.temp }}/build
+        run: cmake --install . --config Release
+
+      - name: Upload AppImage Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: QGroundControl-Linux-AppImage
+          path: ${{ runner.temp }}/build/*.AppImage
