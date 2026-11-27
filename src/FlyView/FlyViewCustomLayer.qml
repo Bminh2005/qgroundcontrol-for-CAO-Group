@@ -93,27 +93,21 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
 
                             color: {
-                                if (vehicleObj.armed) return "#D32F2F"
-                                if (vehicleObj.readyToFlyAvailable) {
-                                    return vehicleObj.readyToFly ? "#388E3C" : "#F57C00"
+                                    if (vehicleObj.armed) return "#D32F2F" // ARMED: Đỏ
+                                    return vehicleObj.readyToFly ? "#388E3C" : "#F57C00" // Ready: Xanh | Not Ready: Cam
                                 }
-                                return "#757575"
-                            }
 
                             QGCLabel {
-                                id: readyStatusText
-                                text: {
-                                    if (vehicleObj.armed) return "ARMED"
-                                    if (vehicleObj.readyToFlyAvailable) {
+                                    id: readyStatusText
+                                    text: {
+                                        if (vehicleObj.armed) return "ARMED"
                                         return vehicleObj.readyToFly ? "Ready" : "Not Ready"
                                     }
-                                    return "Standby"
+                                    color: "#FFFFFF"
+                                    font.pixelSize: ScreenTools.smallFontPixelSize
+                                    font.bold: true
+                                    anchors.centerIn: parent
                                 }
-                                color: "#FFFFFF"
-                                font.pixelSize: ScreenTools.smallFontPixelSize
-                                font.bold: true
-                                anchors.centerIn: parent
-                            }
                         }
 
                         // 3. Chế độ bay (Ép màu trắng #FFFFFF cho thẻ unselected)
