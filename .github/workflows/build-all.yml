@@ -1,0 +1,117 @@
+name: Build QGC Multi-Platform (macOS, Ubuntu, Windows)
+
+on:
+  workflow_dispatch: # Cho phép bấm nút "Run workflow" thủ công trên GitHub Web
+  push:
+    branches: [ "main", "master", "Stable*" ]
+    tags: [ 'v*' ]
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # --- UBUNTU ---
+          - target: ubuntu
+            os: ubuntu-24.04
+            artifact-name: QGroundControl-Linux-AppImage
+            artifact-path: build/*.AppImage
+
+          # --- WINDOWS ---
+          - target: windows
+            os: windows-2022
+            artifact-name: QGroundControl-Windows-Portable
+            artifact-path: build_win_deploy/
+
+          # --- MACOS ---
+          - target: macos
+            os: macos-14 # Máy ảo Apple Silicon (ARM64 M1/M2/M3)
+            artifact-name: QGroundControl-macOS-DMG
+            artifact-path: build/Release/*.dmg
+
+    steps:
+      # 1. Shallow Checkout (chỉ tải commit mới nhất để rút ngắn thời gian từ 15 phút xuống 20 giây)
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          submodules: 'recursive'
+          fetch-depth: 1
+
+      # 2. Cài đặt Python 3.11 (Phục vụ sinh mã MAVLink)
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      # 3. Cài đặt Qt 6 cho từng hệ điều hành
+      - name: Install Qt 6
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.6.3'
+          target: 'desktop'
+          arch: ${{ matrix.target == 'windows' && 'win64_msvc2019_64' || '' }}
+          cache: true
+
+      # 4. Cài đặt công cụ phụ trợ riêng cho Linux
+      - name: Install Linux Dependencies
+        if: matrix.target == 'ubuntu'
+        run: |
+          sudo apt update
+          sudo apt install -y build-essential cmake ninja-build libqt6svg6-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev rsync
+
+      # 5. Cài đặt công cụ phụ trợ riêng cho macOS
+      - name: Install macOS Dependencies
+        if: matrix.target == 'macos'
+        run: |
+          brew install cmake ninja gstreamer gst-plugins-base gst-plugins-good
+
+      # 6. Cấu hình MSVC Compiler cho Windows
+      - name: Setup MSVC (Windows)
+        if: matrix.target == 'windows'
+        uses: ilammy/msvc-dev-cmd@v1
+
+      # -------------------------------------------------------------
+      # BUILD LINUX (.AppImage)
+      # -------------------------------------------------------------
+      - name: Build & Package Linux
+        if: matrix.target == 'ubuntu'
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DQT_ENABLE_QMLCOMPILER=OFF
+          cmake --build build --config Release --parallel $(nproc)
+          chmod +x ./deploy/linux/deploy-appimage.sh
+          ./deploy/linux/deploy-appimage.sh
+
+      # -------------------------------------------------------------
+      # BUILD WINDOWS (.exe Portable)
+      # -------------------------------------------------------------
+      - name: Build & Package Windows
+        if: matrix.target == 'windows'
+        shell: cmd
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DQT_ENABLE_QMLCOMPILER=OFF
+          cmake --build build --config Release --parallel %NUMBER_OF_PROCESSORS%
+          mkdir build_win_deploy
+          copy build\Release\QGroundControl.exe build_win_deploy\
+          windeployqt --qmldir src build_win_deploy\QGroundControl.exe
+
+      # -------------------------------------------------------------
+      # BUILD MACOS (.dmg)
+      # -------------------------------------------------------------
+      - name: Build & Package macOS
+        if: matrix.target == 'macos'
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DQT_ENABLE_QMLCOMPILER=OFF
+          cmake --build build --config Release --parallel $(sysctl -n hw.ncpu)
+          macdeployqt build/Release/QGroundControl.app -dmg
+
+      # -------------------------------------------------------------
+      # UPLOAD ARTIFACTS
+      # -------------------------------------------------------------
+      - name: Upload Build Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact-name }}
+          path: ${{ matrix.artifact-path }}
