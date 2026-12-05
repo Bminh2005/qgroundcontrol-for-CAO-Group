@@ -28,6 +28,8 @@ qt_add_qml_module(
         FlyViewInstrumentPanel.qml
         FlyViewGripperButton.qml
         FlyViewGripperDropPanel.qml
+        FlyViewIndoorMap.qml
+        FlyViewIndoorMapAction.qml
         FlyViewMap.qml
         FlyViewMapClickDropPanel.qml
         FlyViewMissionCompleteDialog.qml
@@ -47,6 +49,7 @@ qt_add_qml_module(
         GuidedActionTakeoff.qml
         GuidedToolStripAction.qml
         GuidedValueSlider.qml
+        IndoorMapAxisSelector.qml
         MultiRotorChecklist.qml
         MultiVehicleList.qml
         ObstacleDistanceOverlay.qml

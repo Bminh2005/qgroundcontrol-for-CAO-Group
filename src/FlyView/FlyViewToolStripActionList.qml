@@ -9,6 +9,7 @@ ToolStripActionList {
 
     model: [
         Viewer3DShowAction { },
+        FlyViewIndoorMapAction { },
         GuidedActionTakeoff { },
         GuidedActionLand { },
         GuidedActionRTL { },

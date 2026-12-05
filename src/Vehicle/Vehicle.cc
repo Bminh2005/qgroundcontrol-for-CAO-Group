@@ -59,6 +59,7 @@
 #include "TerrainQuery.h"
 #include "TerrainQueryCoordinator.h"
 #include "TrajectoryPoints.h"
+#include "indoortrajectorypoints.h"
 #include "VehicleClockFactGroup.h"
 #include "VehicleDistanceSensorFactGroup.h"
 #include "VehicleEFIFactGroup.h"
@@ -112,6 +113,7 @@ Vehicle::Vehicle(LinkInterface* link, quint32 vehicleId, int defaultComponentId,
     , _defaultHoverSpeed(SettingsManager::instance()->appSettings()->offlineEditingHoverSpeed()->rawValue().toDouble())
     , _sysStatusSensorInfo(std::make_unique<SysStatusSensorInfo>(this))
     , _trajectoryPoints(new TrajectoryPoints(this, this))
+    , _indoorTrajectoryPoints(new IndoorTrajectoryPoints(this, this))
     , _cameraTriggerPoints(std::make_unique<QmlObjectListModel>(this))
     , _orbitMapCircle(std::make_unique<QGCMapCircle>(this))
     , _mavlinkStreamConfig(std::make_unique<MAVLinkStreamConfig>(
@@ -196,6 +198,7 @@ Vehicle::Vehicle(MAV_AUTOPILOT              firmwareType,
     , _capabilityBits                   (MAV_PROTOCOL_CAPABILITY_MISSION_FENCE | MAV_PROTOCOL_CAPABILITY_MISSION_RALLY)
     , _sysStatusSensorInfo              (std::make_unique<SysStatusSensorInfo>(this))
     , _trajectoryPoints                 (new TrajectoryPoints(this, this))
+    , _indoorTrajectoryPoints           (new IndoorTrajectoryPoints(this, this))
     , _cameraTriggerPoints              (std::make_unique<QmlObjectListModel>(this))
     , _orbitMapCircle                   (std::make_unique<QGCMapCircle>(this))
     , _mavlinkStreamConfig              (std::make_unique<MAVLinkStreamConfig>(std::bind(&Vehicle::_setMessageInterval, this, std::placeholders::_1, std::placeholders::_2)))

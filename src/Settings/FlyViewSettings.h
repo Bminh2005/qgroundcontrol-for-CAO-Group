@@ -33,4 +33,10 @@ public:
     DEFINE_SETTINGFACT(requestControlTimeout)
     DEFINE_SETTINGFACT(enableAutomaticMissionPopups)
     DEFINE_SETTINGFACT(allowForceArm)
+    DEFINE_SETTINGFACT(indoorMapMode)
+    DEFINE_SETTINGFACT(indoorAxisXFact)
+    DEFINE_SETTINGFACT(indoorAxisYFact)
+    DEFINE_SETTINGFACT(indoorAxisZFact)
+    DEFINE_SETTINGFACT(indoorMapGridSize)
+    DEFINE_SETTINGFACT(indoorMaxTrajectoryPoints)
 };

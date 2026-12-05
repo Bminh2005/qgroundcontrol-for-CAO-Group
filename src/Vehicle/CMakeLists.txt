@@ -33,6 +33,8 @@ target_sources(${CMAKE_PROJECT_NAME}
         TerrainQueryCoordinator.h
         TrajectoryPoints.cc
         TrajectoryPoints.h
+        indoortrajectorypoints.cpp
+        indoortrajectorypoints.h
         Vehicle.cc
         Vehicle.h
         VehicleLinkManager.cc

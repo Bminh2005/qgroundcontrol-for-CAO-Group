@@ -161,6 +161,57 @@
             "default": false,
             "label": "Allow Force Arm",
             "keywords": "force arm,arming,pre-arm"
+        },
+        {
+            "name": "indoorMapMode",
+            "shortDesc": "Use indoor local telemetry map instead of GPS map on the Fly view.",
+            "type": "bool",
+            "default": false,
+            "label": "Indoor Map Mode (Telemetry)",
+            "keywords": "indoor,local,ned,telemetry,map"
+        },
+        {
+            "name": "indoorAxisXFact",
+            "shortDesc": "Telemetry Fact (group.fact) used for the X axis in indoor map mode.",
+            "type": "string",
+            "default": "localPosition.x",
+            "label": "Indoor Map X Axis Telemetry",
+            "keywords": "indoor,axis,telemetry,ned,x"
+        },
+        {
+            "name": "indoorAxisYFact",
+            "shortDesc": "Telemetry Fact (group.fact) used for the Y axis in indoor map mode.",
+            "type": "string",
+            "default": "localPosition.y",
+            "label": "Indoor Map Y Axis Telemetry",
+            "keywords": "indoor,axis,telemetry,ned,y"
+        },
+        {
+            "name": "indoorAxisZFact",
+            "shortDesc": "Telemetry Fact (group.fact) used for the Z/altitude axis in indoor map mode.",
+            "type": "string",
+            "default": "localPosition.z",
+            "label": "Indoor Map Z Axis Telemetry",
+            "keywords": "indoor,axis,telemetry,ned,z"
+        },
+        {
+            "name": "indoorMapGridSize",
+            "shortDesc": "Grid spacing in units (meters by default) for the indoor map.",
+            "type": "double",
+            "min": 0.1,
+            "default": 1.0,
+            "label": "Indoor Map Grid Spacing",
+            "keywords": "indoor,grid,scale"
+        },
+        {
+            "name": "indoorMaxTrajectoryPoints",
+            "shortDesc": "Maximum number of trajectory points stored per vehicle in indoor map mode.",
+            "type": "uint32",
+            "min": 100,
+            "max": 20000,
+            "default": 2000,
+            "label": "Indoor Max Trajectory Points",
+            "keywords": "indoor,trajectory,points"
         }
     ]
 }

@@ -45,6 +45,17 @@
                 {
                     "setting": "flyViewSettings.geoMapDebugUI",
                     "showWhen": "QGroundControl.settingsManager.flyViewSettings.useGeoMapEngine.rawValue"
+                },
+                {
+                    "setting": "flyViewSettings.indoorMapMode"
+                },
+                {
+                    "setting": "flyViewSettings.indoorMapGridSize",
+                    "showWhen": "QGroundControl.settingsManager.flyViewSettings.indoorMapMode.rawValue"
+                },
+                {
+                    "setting": "flyViewSettings.indoorMaxTrajectoryPoints",
+                    "showWhen": "QGroundControl.settingsManager.flyViewSettings.indoorMapMode.rawValue"
                 }
             ]
         },

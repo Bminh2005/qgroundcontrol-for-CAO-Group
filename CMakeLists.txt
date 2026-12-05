@@ -482,6 +482,8 @@ qt_add_qml_module(
     # Application types expose GPS library types registered by the GPS module.
     DEPENDENCIES
         QGroundControl.GPS
+        SOURCES src/Vehicle/indoortrajectorypoints.cpp
+        src/Vehicle/indoortrajectorypoints.cpp
 )
 
 # ----------------------------------------------------------------------------

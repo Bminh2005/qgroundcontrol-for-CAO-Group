@@ -19,6 +19,7 @@ Item {
     id: _root
 
     readonly property bool _is3DMode:       QGCViewer3DManager.displayMode === QGCViewer3DManager.View3D
+    readonly property bool _isIndoorMode: QGroundControl.settingsManager.flyViewSettings.indoorMapMode.rawValue
     readonly property bool _keepSceneAlive: QGroundControl.settingsManager.viewer3DSettings.keepSceneAlive.rawValue
 
     // These should only be used by MainRootWindow
@@ -43,7 +44,8 @@ Item {
     property var    _widgetLayer:           widgetLayer
     property real   _toolsMargin:           ScreenTools.defaultFontPixelWidth * 0.75
     property real   _rightPanelWidth:       ScreenTools.defaultFontPixelWidth * 30
-    property var    _mapControl:            mapEngineLoader.item
+    property var _mapControl: _isIndoorMode ? indoorMapControl : mapEngineLoader.item
+
     property real   _widgetMargin:          ScreenTools.defaultFontPixelWidth * 0.75
     property var    _layerOccluders:        widgetLayer.occluders
     property var    _mapOccluders:          _layerOccluders.all.concat(customOverlay.customOccluders).map(r => Qt.rect(r.x + widgetLayer.x, r.y + widgetLayer.y, r.width, r.height))
@@ -82,8 +84,8 @@ Item {
                 viewportRect:           Qt.rect(widgetLayer.x, widgetLayer.y, widgetLayer.width, widgetLayer.height)
                 occluders:              _mapOccluders
                 mapName:                "FlightDisplayView"
-                enabled:                !_is3DMode
-                visible:                !_is3DMode
+                enabled: !_is3DMode && !_isIndoorMode
+                visible: !_is3DMode && !_isIndoorMode
             }
         }
 
@@ -187,7 +189,14 @@ Item {
             anchors.fill: parent
             visible:      _is3DMode
         }
-
+        FlyViewIndoorMap {
+               id:         indoorMapControl
+               objectName: "flyViewIndoorMap"
+               pipView:    _pipView
+               pipMode:    !_mainWindowIsMap
+               enabled:    !_is3DMode && _isIndoorMode
+               visible:    !_is3DMode && _isIndoorMode
+        }
         Connections {
             target: QGCViewer3DManager
             function onDisplayModeChanged() {
