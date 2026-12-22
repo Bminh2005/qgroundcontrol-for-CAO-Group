@@ -22,6 +22,9 @@ Rectangle {
     readonly property var _activeVehicle: QGroundControl.multiVehicleManager.activeVehicle
     readonly property var _vehicles: QGroundControl.multiVehicleManager.vehicles
     readonly property real _gridSpacing: Math.max(0.1, _flySettings.indoorMapGridSize.rawValue)
+    // 0: Pan/Zoom, 1: Click đặt Setpoint, 2: Click thêm Waypoint Mission
+    property int interactionMode: 0
+    property real defaultTargetZ: -1.5 // Hệ NED: Z âm là bay lên (1.5m)
 
     // Bảng màu riêng cho từng drone khi kết nối nhiều drone
     readonly property var _vehiclePalette: [
@@ -47,6 +50,11 @@ Rectangle {
             _root.width / 2 + panX + px * pixelsPerUnit,
             _root.height / 2 + panY - py * pixelsPerUnit
         )
+    }
+    function screenToMap(sx, sy) {
+        const px = (sx - (_root.width / 2 + panX)) / pixelsPerUnit
+        const py = ((_root.height / 2 + panY) - sy) / pixelsPerUnit
+        return Qt.point(swapXYForNED ? py : px, swapXYForNED ? px : py)
     }
 
     function centerOnOrigin() {
@@ -121,6 +129,10 @@ Rectangle {
             Connections {
                 target: _v ? _v.indoorTrajectoryPoints : null
                 function onPointAdded() { indoorCanvas.requestPaint() }
+                function onTargetSetpointChanged() { indoorCanvas.requestPaint() }
+                function onWaypointsChanged()      { indoorCanvas.requestPaint() }
+                function onMissionStateChanged()   { indoorCanvas.requestPaint() }
+
                 function onPointsCleared() { indoorCanvas.requestPaint() }
                 function onCurrentPositionChanged() { indoorCanvas.requestPaint() }
             }
@@ -204,6 +216,53 @@ Rectangle {
                     }
                     ctx.stroke()
                 }
+                // Vẽ đường nối Waypoint Mission
+                const wps = v.indoorTrajectoryPoints.waypoints
+                if (wps && wps.length > 0) {
+                    ctx.save()
+                    ctx.strokeStyle = trackColor
+                    ctx.lineWidth = 1.5
+                    ctx.setLineDash([6, 4])
+                    ctx.beginPath()
+                    const wp0 = mapToScreen(wps[0].x, wps[0].y)
+                    ctx.moveTo(wp0.x, wp0.y)
+                    for (let w = 1; w < wps.length; w++) {
+                        const wpw = mapToScreen(wps[w].x, wps[w].y)
+                        ctx.lineTo(wpw.x, wpw.y)
+                    }
+                    ctx.stroke()
+                    ctx.setLineDash([])
+
+                    for (let w = 0; w < wps.length; w++) {
+                        const wpscr = mapToScreen(wps[w].x, wps[w].y)
+                        const isCur = (w === v.indoorTrajectoryPoints.currentWaypointIndex)
+                        ctx.fillStyle = isCur ? "#FFCC00" : "#1E2532"
+                        ctx.strokeStyle = trackColor
+                        ctx.lineWidth = 2
+                        ctx.beginPath()
+                        ctx.arc(wpscr.x, wpscr.y, 9, 0, Math.PI * 2)
+                        ctx.fill()
+                        ctx.stroke()
+
+                        ctx.fillStyle = isCur ? "#000000" : "#FFFFFF"
+                        ctx.font = "bold 10px sans-serif"
+                        ctx.fillText(String(w + 1), wpscr.x - 3, wpscr.y + 3.5)
+                    }
+                    ctx.restore()
+                }
+
+                // Vẽ dấu thập Target Setpoint hiện tại
+                if (v.indoorTrajectoryPoints.hasTargetSetpoint) {
+                    const tsp = mapToScreen(v.indoorTrajectoryPoints.targetX, v.indoorTrajectoryPoints.targetY)
+                    ctx.save()
+                    ctx.strokeStyle = "#FFCC00"
+                    ctx.lineWidth = 2
+                    ctx.beginPath()
+                    ctx.moveTo(tsp.x - 8, tsp.y); ctx.lineTo(tsp.x + 8, tsp.y)
+                    ctx.moveTo(tsp.x, tsp.y - 8); ctx.lineTo(tsp.x, tsp.y + 8)
+                    ctx.stroke()
+                    ctx.restore()
+                }
 
                 // Icon drone tại vị trí hiện tại
                 if (v.indoorTrajectoryPoints.hasValidPosition) {
@@ -251,8 +310,18 @@ Rectangle {
         property real lastX: 0
         property real lastY: 0
         onPressed: (mouse) => { lastX = mouse.x; lastY = mouse.y }
+        onClicked: (mouse) => {
+            if (!_activeVehicle || !_activeVehicle.indoorTrajectoryPoints) return
+            if (interactionMode === 1) {
+                const pt = screenToMap(mouse.x, mouse.y)
+                _activeVehicle.indoorTrajectoryPoints.setTargetSetpoint(pt.x, pt.y, defaultTargetZ)
+            } else if (interactionMode === 2) {
+                const pt = screenToMap(mouse.x, mouse.y)
+                _activeVehicle.indoorTrajectoryPoints.addWaypoint(pt.x, pt.y, defaultTargetZ)
+            }
+        }
         onPositionChanged: (mouse) => {
-            if (pressed) {
+            if (pressed && interactionMode === 0) {
                 panX += (mouse.x - lastX)
                 panY += (mouse.y - lastY)
                 lastX = mouse.x
@@ -260,6 +329,7 @@ Rectangle {
             }
         }
     }
+
 
     // Zoom bằng con lăn chuột
     WheelHandler {
@@ -313,6 +383,36 @@ Rectangle {
         QGCButton {
             text: qsTr("Clear")
             onClicked: clearAllTrajectories()
+        }
+        QGCButton {
+            text: interactionMode === 0 ? qsTr("Mode: View") : (interactionMode === 1 ? qsTr("Mode: Setpoint") : qsTr("Mode: Mission"))
+            onClicked: interactionMode = (interactionMode + 1) % 3
+        }
+        QGCTextField {
+            width: ScreenTools.defaultFontPixelWidth * 7
+            text: defaultTargetZ.toFixed(1)
+            onEditingFinished: {
+                const val = parseFloat(text)
+                if (!isNaN(val)) defaultTargetZ = val
+            }
+        }
+
+        QGCButton {
+            text: (_activeVehicle && _activeVehicle.indoorTrajectoryPoints && _activeVehicle.indoorTrajectoryPoints.missionRunning) ? qsTr("Stop Mission") : qsTr("Start Mission")
+            onClicked: {
+                if (!_activeVehicle || !_activeVehicle.indoorTrajectoryPoints) return
+                if (_activeVehicle.indoorTrajectoryPoints.missionRunning)
+                    _activeVehicle.indoorTrajectoryPoints.stopMission()
+                else
+                    _activeVehicle.indoorTrajectoryPoints.startMission()
+            }
+        }
+        QGCButton {
+            text: qsTr("Clear WPs")
+            onClicked: {
+                if (_activeVehicle && _activeVehicle.indoorTrajectoryPoints)
+                    _activeVehicle.indoorTrajectoryPoints.clearWaypoints()
+            }
         }
     }
 

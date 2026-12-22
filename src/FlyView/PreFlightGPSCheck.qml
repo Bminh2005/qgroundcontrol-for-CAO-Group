@@ -5,15 +5,16 @@ import QGroundControl.Controls
 
 PreFlightCheckButton {
     name:                           qsTr("GPS")
-    telemetryFailure:               _3dLockFailure || _satCountFailure
-    telemetryTextFailure:           _3dLockFailure ?
+    telemetryFailure:               !_bypassGPS && (_3dLockFailure || _satCountFailure)
+    telemetryTextFailure:           _bypassGPS?"":(_3dLockFailure ?
                                         qsTr("Waiting for 3D lock.") :
-                                        (_satCountFailure ? _satCountFailureText : "")
+                                        (_satCountFailure ? _satCountFailureText : ""))
     allowTelemetryFailureOverride:  !_3dLockFailure && _satCountFailure && allowOverrideSatCount
 
     property bool   allowOverrideSatCount:  false   ///< true: sat count above failureSatCount reguired to pass, false: user can click past satCount <= failureSetCount
     property int    failureSatCount:        -1      ///< -1 indicates no sat count check
 
+    property bool   _bypassGPS:             QGroundControl.settingsManager.flyViewSettings.indoorMapMode.rawvalue
     property bool   _3dLock:                globals.activeVehicle ? globals.activeVehicle.gps.lock.rawValue >= 3 : false
     property int    _satCount:              globals.activeVehicle ? globals.activeVehicle.gps.count.rawValue : 0
     property bool   _3dLockFailure:         !_3dLock

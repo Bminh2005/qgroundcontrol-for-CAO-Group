@@ -399,6 +399,7 @@ public:
     Q_INVOKABLE void setPIDTuningTelemetryMode(PIDTuningTelemetryMode mode);
 
     Q_INVOKABLE void forceArm           ();
+    Q_INVOKABLE void sendLocalPositionSetpoint(double x, double y, double z, double yawRad = qQNaN());
 
     /// Sends PARAM_MAP_RC message to vehicle
     Q_INVOKABLE void sendParamMapRC(const QString& paramName, double scale, double centerValue, int tuningID, double minValue, double maxValue);

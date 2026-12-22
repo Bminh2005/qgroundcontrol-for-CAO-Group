@@ -18,6 +18,8 @@ IndoorTrajectoryPoints::IndoorTrajectoryPoints(Vehicle *vehicle, QObject *parent
     connect(flySettings->indoorAxisXFact(),   &Fact::rawValueChanged, this, &IndoorTrajectoryPoints::_rebindFacts);
     connect(flySettings->indoorAxisYFact(),   &Fact::rawValueChanged, this, &IndoorTrajectoryPoints::_rebindFacts);
     connect(flySettings->indoorAxisZFact(),   &Fact::rawValueChanged, this, &IndoorTrajectoryPoints::_rebindFacts);
+    _setpointTimer.setInterval(100); // 10 Hz
+    connect(&_setpointTimer, &QTimer::timeout, this, &IndoorTrajectoryPoints::_onSetpointTimerTick);
 
     _rebindFacts();
 }
@@ -134,4 +136,116 @@ void IndoorTrajectoryPoints::_onFactValueChanged()
         _points.append(QVariant::fromValue(newPt));
         emit pointAdded(newPt);
     }
+}
+void IndoorTrajectoryPoints::setTargetSetpoint(double x, double y, double z)
+{
+    _missionRunning = false;
+    _currentWaypointIndex = -1;
+    emit missionStateChanged();
+
+    _targetX = x;
+    _targetY = y;
+    _targetZ = z;
+    _hasTargetSetpoint = true;
+    emit targetSetpointChanged();
+
+    _updateTimerState();
+    _onSetpointTimerTick(); // Gửi ngay lập tức
+}
+
+void IndoorTrajectoryPoints::clearTargetSetpoint()
+{
+    _hasTargetSetpoint = false;
+    emit targetSetpointChanged();
+    _updateTimerState();
+}
+
+void IndoorTrajectoryPoints::addWaypoint(double x, double y, double z)
+{
+    _waypoints.append(QVariant::fromValue(QVector3D(static_cast<float>(x), static_cast<float>(y), static_cast<float>(z))));
+    emit waypointsChanged();
+}
+
+void IndoorTrajectoryPoints::clearWaypoints()
+{
+    stopMission();
+    _waypoints.clear();
+    _currentWaypointIndex = -1;
+    emit waypointsChanged();
+    emit missionStateChanged();
+}
+
+void IndoorTrajectoryPoints::startMission()
+{
+    if (_waypoints.isEmpty()) {
+        return;
+    }
+    _currentWaypointIndex = 0;
+    _missionRunning = true;
+
+    const QVector3D wp = _waypoints.at(0).value<QVector3D>();
+    _targetX = wp.x();
+    _targetY = wp.y();
+    _targetZ = wp.z();
+    _hasTargetSetpoint = true;
+
+    emit missionStateChanged();
+    emit targetSetpointChanged();
+    _updateTimerState();
+    _onSetpointTimerTick();
+}
+
+void IndoorTrajectoryPoints::stopMission()
+{
+    if (!_missionRunning) {
+        return;
+    }
+    _missionRunning = false;
+    emit missionStateChanged();
+    _updateTimerState();
+}
+
+void IndoorTrajectoryPoints::_updateTimerState()
+{
+    if (_hasTargetSetpoint || _missionRunning) {
+        if (!_setpointTimer.isActive()) {
+            _setpointTimer.start();
+        }
+    } else {
+        _setpointTimer.stop();
+    }
+}
+
+void IndoorTrajectoryPoints::_onSetpointTimerTick()
+{
+    if (!_vehicle || (!_hasTargetSetpoint && !_missionRunning)) {
+        return;
+    }
+
+    if (_missionRunning && _currentWaypointIndex >= 0 && _currentWaypointIndex < _waypoints.size()) {
+        const QVector3D target = _waypoints.at(_currentWaypointIndex).value<QVector3D>();
+        if (_hasValidPosition) {
+            const double dx = target.x() - _currentX;
+            const double dy = target.y() - _currentY;
+            const double dz = target.z() - _currentZ;
+            const double dist = std::sqrt(dx * dx + dy * dy + dz * dz);
+            if (dist <= _acceptanceRadius) {
+                if (_currentWaypointIndex + 1 < _waypoints.size()) {
+                    _currentWaypointIndex++;
+                    const QVector3D nextWp = _waypoints.at(_currentWaypointIndex).value<QVector3D>();
+                    _targetX = nextWp.x();
+                    _targetY = nextWp.y();
+                    _targetZ = nextWp.z();
+                    emit missionStateChanged();
+                    emit targetSetpointChanged();
+                } else {
+                    // Tới điểm cuối: dừng mission nhưng vẫn giữ setpoint tại điểm cuối
+                    _missionRunning = false;
+                    emit missionStateChanged();
+                }
+            }
+        }
+    }
+
+    _vehicle->sendLocalPositionSetpoint(_targetX, _targetY, _targetZ);
 }

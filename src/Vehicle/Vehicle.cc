@@ -1504,6 +1504,51 @@ void Vehicle::forceArm(void)
                    2989);   // force arm
 }
 
+void Vehicle::sendLocalPositionSetpoint(double x, double y, double z, double yawRad)
+{
+    SharedLinkInterfacePtr sharedLink = vehicleLinkManager()->primaryLink().lock();
+    if (!sharedLink) {
+        return;
+    }
+
+            // Bỏ qua velocity (vx,vy,vz), accel (afx,afy,afz), force, yaw_rate
+    uint16_t typeMask = POSITION_TARGET_TYPEMASK_VX_IGNORE |
+                        POSITION_TARGET_TYPEMASK_VY_IGNORE |
+                        POSITION_TARGET_TYPEMASK_VZ_IGNORE |
+                        POSITION_TARGET_TYPEMASK_AX_IGNORE |
+                        POSITION_TARGET_TYPEMASK_AY_IGNORE |
+                        POSITION_TARGET_TYPEMASK_AZ_IGNORE |
+                        POSITION_TARGET_TYPEMASK_YAW_RATE_IGNORE;
+
+    float yaw = 0.0f;
+    if (std::isfinite(yawRad)) {
+        yaw = static_cast<float>(yawRad);
+    } else {
+        typeMask |= POSITION_TARGET_TYPEMASK_YAW_IGNORE;
+    }
+
+    mavlink_message_t msg;
+    mavlink_msg_set_position_target_local_ned_pack_chan(
+        MAVLinkProtocol::instance()->getSystemId(),
+        MAVLinkProtocol::getComponentId(),
+        sharedLink->mavlinkChannel(),
+        &msg,
+        static_cast<uint32_t>(QDateTime::currentMSecsSinceEpoch()),
+        id(),
+        _defaultComponentId,
+        MAV_FRAME_LOCAL_NED,
+        typeMask,
+        static_cast<float>(x),
+        static_cast<float>(y),
+        static_cast<float>(z),
+        0.0f, 0.0f, 0.0f,   // vx, vy, vz
+        0.0f, 0.0f, 0.0f,   // afx, afy, afz
+        yaw,
+        0.0f                // yaw_rate
+        );
+    sendMessageOnLinkThreadSafe(sharedLink.get(), msg);
+}
+
 bool Vehicle::flightModeSetAvailable()
 {
     return _firmwarePlugin->isCapable(this, FirmwarePlugin::SetFlightModeCapability);
